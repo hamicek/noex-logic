@@ -10,7 +10,8 @@ export type ViewStrategy =
  * Select the optimal materialization strategy for a view definition.
  *
  * - Single source, no groupBy, no view refs → incremental-simple
- * - Everything else → full recompute (incremental-join and incremental-aggregate are future phases)
+ * - Multiple sources, no groupBy, no view refs → incremental-join
+ * - Everything else → full recompute (incremental-aggregate is a future phase)
  */
 export function selectStrategy(def: DerivedViewDefinition): ViewStrategy {
   const sources = Object.keys(def.from).length;
@@ -19,7 +20,7 @@ export function selectStrategy(def: DerivedViewDefinition): ViewStrategy {
 
   if (hasViewRef) return 'full';
   if (hasGroupBy) return 'full';
-  if (sources > 1) return 'full';
+  if (sources > 1) return 'incremental-join';
 
   return 'incremental-simple';
 }

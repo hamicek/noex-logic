@@ -8,6 +8,8 @@ import type {
 } from './types.js';
 import { selectStrategy } from './incremental-strategy.js';
 import { compileView } from './view-compiler.js';
+import { JoinIndex } from './join-index.js';
+import { JoinViewState } from './join-view-state.js';
 import { ViewMaterializer } from './view-materializer.js';
 import { SimpleViewState } from './view-state.js';
 
@@ -69,14 +71,18 @@ export class ViewManager {
     const compiledFn = compileView(definition);
 
     let viewState: SimpleViewState | undefined;
+    let joinState: JoinViewState | undefined;
+
     if (strategy === 'incremental-simple') {
       const alias = Object.keys(definition.from)[0]!;
       const bucket = definition.from[alias]!;
       const keyField = this.#store.getBucketSchema(bucket)?.key ?? 'id';
       viewState = new SimpleViewState(alias, keyField);
+    } else if (strategy === 'incremental-join') {
+      joinState = this.#createJoinState(definition);
     }
 
-    const materializer = new ViewMaterializer(definition, compiledFn, viewState);
+    const materializer = new ViewMaterializer(definition, compiledFn, viewState, joinState);
     this.#materializers.set(definition.name, materializer);
 
     try {
@@ -88,6 +94,8 @@ export class ViewManager {
           sources[viewState.alias] ?? [],
           this.#evaluator,
         );
+      } else if (joinState) {
+        materializer.populateJoinIndex(sources, this.#evaluator);
       }
     } catch (err) {
       this.#materializers.delete(definition.name);
@@ -281,8 +289,8 @@ export class ViewManager {
       );
       if (allIrrelevant) return;
 
-      // Try incremental path for simple views
-      if (materializer.viewState) {
+      // Try incremental path for simple or join views
+      if (materializer.viewState || materializer.joinState) {
         const relevantDeltas = deltas.filter((d) =>
           this.#isDeltaRelevant(materializer.definition, d),
         );
@@ -389,6 +397,8 @@ export class ViewManager {
         sources[materializer.viewState.alias] ?? [],
         this.#evaluator,
       );
+    } else if (materializer.joinState) {
+      materializer.populateJoinIndex(sources, this.#evaluator);
     }
 
     // Cascade to views that reference this one
@@ -408,6 +418,34 @@ export class ViewManager {
         this.#enqueueRefresh(depName);
       }
     }
+  }
+
+  #createJoinState(definition: DerivedViewDefinition): JoinViewState {
+    const indexes = new Map<string, JoinIndex>();
+    const joinEntries = Object.entries(definition.join ?? {});
+
+    for (const [alias, source] of Object.entries(definition.from)) {
+      const keyField = this.#store.getBucketSchema(source)?.key ?? 'id';
+
+      // Find the first join condition mentioning this alias to determine the join field
+      let joinField = keyField; // fallback for cross join
+      for (const [left, right] of joinEntries) {
+        const [leftAlias, leftField] = left.split('.') as [string, string];
+        const [rightAlias, rightField] = right.split('.') as [string, string];
+        if (leftAlias === alias) {
+          joinField = leftField;
+          break;
+        }
+        if (rightAlias === alias) {
+          joinField = rightField;
+          break;
+        }
+      }
+
+      indexes.set(alias, new JoinIndex(alias, joinField, keyField));
+    }
+
+    return new JoinViewState(definition, indexes);
   }
 
   #validateDefinition(definition: DerivedViewDefinition): void {

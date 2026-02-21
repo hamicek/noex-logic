@@ -20,14 +20,14 @@ describe('selectStrategy', () => {
     expect(selectStrategy(def)).toBe('incremental-simple');
   });
 
-  it('returns full for multiple sources', () => {
+  it('returns incremental-join for multiple sources', () => {
     const def: DerivedViewDefinition = {
       name: 'v',
       from: { i: 'invoices', c: 'customers' },
       join: { 'i.customerId': 'c.id' },
       select: { id: 'i.id', name: 'c.name' },
     };
-    expect(selectStrategy(def)).toBe('full');
+    expect(selectStrategy(def)).toBe('incremental-join');
   });
 
   it('returns full for single source with groupBy', () => {

@@ -28,6 +28,8 @@ export {
   compileView,
   selectStrategy,
   SimpleViewState,
+  JoinIndex,
+  JoinViewState,
 } from './views/index.js';
 
 // Constraints
