@@ -34,6 +34,11 @@ export {
   ConstraintViolationError,
 } from './constraints/index.js';
 
+// Logic Manager
+export type { LogicConfig } from './types.js';
+export { Logic } from './logic.js';
+export { LogicPersistence } from './logic-persistence.js';
+
 import { ExpressionEvaluator } from './expr/evaluator.js';
 import { registerBuiltinOperators } from './expr/operators/index.js';
 
