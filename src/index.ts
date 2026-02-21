@@ -5,6 +5,11 @@ export { registerBuiltinOperators } from './expr/index.js';
 export type { ValidationResult } from './expr/index.js';
 export { validateExpression } from './expr/index.js';
 
+// Computed fields
+export type { ComputedFieldDefinition, ComputedFieldsConfig } from './computed/index.js';
+export { ComputedManager } from './computed/index.js';
+export { topologicalSort, CyclicDependencyError } from './computed/index.js';
+
 import { ExpressionEvaluator } from './expr/evaluator.js';
 import { registerBuiltinOperators } from './expr/operators/index.js';
 
