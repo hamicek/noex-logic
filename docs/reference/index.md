@@ -32,8 +32,8 @@ This reference is organized by module. Each page documents every public method, 
 |----------|-------------|
 | [View Manager](./07-view-manager.md) | `ViewManager`, `define()`, `drop()`, `query()`, `subscribe()`, `explain()`, and `DerivedViewDefinition` |
 | [View Compiler](./08-view-compiler.md) | `compileView()`, `CompiledViewFn`, compilation pipeline, and `ViewCompilationError` |
-| [View Materializer](./09-view-materializer.md) | `ViewMaterializer`, `selectStrategy()`, and `ViewStrategy` types |
-| [View States](./10-view-states.md) | `SimpleViewState`, `JoinViewState`, `JoinIndex`, and `AggregateViewState` — internal state classes for incremental materialization |
+| [View Materializer](./09-view-materializer.md) | `ViewMaterializer`, per-view result caching, incremental delta application, and `ViewDelta` |
+| [View States](./10-view-states.md) | `SimpleViewState`, `JoinIndex`, `JoinViewState`, `AggregateViewState`, `selectStrategy()`, and `ViewStrategy` |
 
 ### Constraints
 
