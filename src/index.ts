@@ -27,6 +27,13 @@ export {
   compileView,
 } from './views/index.js';
 
+// Constraints
+export type { ConstraintDefinition } from './constraints/index.js';
+export {
+  ConstraintManager,
+  ConstraintViolationError,
+} from './constraints/index.js';
+
 import { ExpressionEvaluator } from './expr/evaluator.js';
 import { registerBuiltinOperators } from './expr/operators/index.js';
 
