@@ -246,7 +246,7 @@ function resolveAliasedValue(
   return row[alias]?.[field];
 }
 
-function matchesViewFilter(
+export function matchesViewFilter(
   row: JoinedRow,
   filter: Record<string, unknown>,
 ): boolean {
@@ -353,7 +353,7 @@ function matchesFieldCondition(
 
 // ── Select ──────────────────────────────────────────────────────────────────
 
-function buildRowContext(row: JoinedRow, aliases: readonly string[]): EvalContext {
+export function buildRowContext(row: JoinedRow, aliases: readonly string[]): EvalContext {
   const record: Record<string, unknown> = {};
   for (const alias of aliases) {
     const data = row[alias];
@@ -362,7 +362,7 @@ function buildRowContext(row: JoinedRow, aliases: readonly string[]): EvalContex
   return { record };
 }
 
-function selectFromRow(
+export function selectFromRow(
   row: JoinedRow,
   select: Record<string, string | Expression>,
   evaluator: ExpressionEvaluator,
@@ -457,7 +457,7 @@ function buildGroupContext(
 
 // ── OrderBy ─────────────────────────────────────────────────────────────────
 
-function applyOrderBy(
+export function applyOrderBy(
   rows: Record<string, unknown>[],
   orderBy: readonly { readonly field: string; readonly direction?: 'asc' | 'desc' }[],
 ): Record<string, unknown>[] {

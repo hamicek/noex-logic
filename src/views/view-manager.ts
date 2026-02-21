@@ -6,8 +6,10 @@ import type {
   DerivedViewInfo,
   ViewDelta,
 } from './types.js';
+import { selectStrategy } from './incremental-strategy.js';
 import { compileView } from './view-compiler.js';
 import { ViewMaterializer } from './view-materializer.js';
+import { SimpleViewState } from './view-state.js';
 
 /** Sentinel value indicating a condition is not a simple equality check. */
 const NOT_SIMPLE: unique symbol = Symbol('NOT_SIMPLE');
@@ -63,13 +65,30 @@ export class ViewManager {
     this.#checkCycles(definition);
     this.#validateDefinition(definition);
 
+    const strategy = selectStrategy(definition);
     const compiledFn = compileView(definition);
-    const materializer = new ViewMaterializer(definition, compiledFn);
+
+    let viewState: SimpleViewState | undefined;
+    if (strategy === 'incremental-simple') {
+      const alias = Object.keys(definition.from)[0]!;
+      const bucket = definition.from[alias]!;
+      const keyField = this.#store.getBucketSchema(bucket)?.key ?? 'id';
+      viewState = new SimpleViewState(alias, keyField);
+    }
+
+    const materializer = new ViewMaterializer(definition, compiledFn, viewState);
     this.#materializers.set(definition.name, materializer);
 
     try {
       const sources = await this.#fetchSources(definition);
       materializer.execute(sources, this.#evaluator);
+
+      if (viewState) {
+        materializer.populateIndex(
+          sources[viewState.alias] ?? [],
+          this.#evaluator,
+        );
+      }
     } catch (err) {
       this.#materializers.delete(definition.name);
       throw err;
@@ -261,6 +280,24 @@ export class ViewManager {
         (d) => !this.#isDeltaRelevant(materializer.definition, d),
       );
       if (allIrrelevant) return;
+
+      // Try incremental path for simple views
+      if (materializer.viewState) {
+        const relevantDeltas = deltas.filter((d) =>
+          this.#isDeltaRelevant(materializer.definition, d),
+        );
+        let allHandled = true;
+        for (const delta of relevantDeltas) {
+          if (!materializer.applyDelta(delta, this.#evaluator)) {
+            allHandled = false;
+            break;
+          }
+        }
+        if (allHandled) {
+          this.#cascadeToDependents(viewName);
+          return;
+        }
+      }
     }
 
     const p = this.#refreshView(viewName).catch(() => {});
@@ -346,12 +383,29 @@ export class ViewManager {
     const sources = await this.#fetchSources(materializer.definition);
     materializer.execute(sources, this.#evaluator);
 
+    // Rebuild index for incremental views after full recompute
+    if (materializer.viewState) {
+      materializer.populateIndex(
+        sources[materializer.viewState.alias] ?? [],
+        this.#evaluator,
+      );
+    }
+
     // Cascade to views that reference this one
     for (const [depName, depMat] of this.#materializers) {
       if (depName === viewName) continue;
       const refs = Object.values(depMat.definition.from);
       if (refs.includes(`@${viewName}`)) {
         await this.#refreshView(depName);
+      }
+    }
+  }
+
+  #cascadeToDependents(viewName: string): void {
+    for (const [depName, depMat] of this.#materializers) {
+      if (depName === viewName) continue;
+      if (Object.values(depMat.definition.from).includes(`@${viewName}`)) {
+        this.#enqueueRefresh(depName);
       }
     }
   }

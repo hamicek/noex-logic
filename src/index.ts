@@ -17,6 +17,7 @@ export type {
   DerivedViewInfo,
   OrderBySpec,
   CompiledViewFn,
+  ViewStrategy,
 } from './views/index.js';
 export {
   ViewManager,
@@ -25,6 +26,8 @@ export {
   ViewMaterializer,
   ViewCompilationError,
   compileView,
+  selectStrategy,
+  SimpleViewState,
 } from './views/index.js';
 
 // Constraints
