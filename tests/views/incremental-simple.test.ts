@@ -30,14 +30,14 @@ describe('selectStrategy', () => {
     expect(selectStrategy(def)).toBe('incremental-join');
   });
 
-  it('returns full for single source with groupBy', () => {
+  it('returns incremental-aggregate for single source with groupBy', () => {
     const def: DerivedViewDefinition = {
       name: 'v',
       from: { o: 'orders' },
       groupBy: 'o.status',
       select: { status: 'o.status', count: { $count: 'o.id' } },
     };
-    expect(selectStrategy(def)).toBe('full');
+    expect(selectStrategy(def)).toBe('incremental-aggregate');
   });
 
   it('returns full for view-to-view reference', () => {

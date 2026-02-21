@@ -4,6 +4,7 @@ import type { CompiledViewFn } from './view-compiler.js';
 import { matchesViewFilter, selectFromRow, applyOrderBy } from './view-compiler.js';
 import type { SimpleViewState } from './view-state.js';
 import type { JoinViewState } from './join-view-state.js';
+import type { AggregateViewState } from './aggregate-state.js';
 
 /**
  * Manages materialization and subscriber notifications for a single derived view.
@@ -18,6 +19,7 @@ export class ViewMaterializer {
   readonly #compiledFn: CompiledViewFn;
   readonly #viewState: SimpleViewState | null;
   readonly #joinState: JoinViewState | null;
+  readonly #aggregateState: AggregateViewState | null;
   #results: Record<string, unknown>[] = [];
   readonly #subscribers = new Map<
     string,
@@ -29,11 +31,13 @@ export class ViewMaterializer {
     compiledFn: CompiledViewFn,
     viewState?: SimpleViewState,
     joinState?: JoinViewState,
+    aggregateState?: AggregateViewState,
   ) {
     this.#definition = definition;
     this.#compiledFn = compiledFn;
     this.#viewState = viewState ?? null;
     this.#joinState = joinState ?? null;
+    this.#aggregateState = aggregateState ?? null;
   }
 
   get results(): readonly Record<string, unknown>[] {
@@ -54,6 +58,10 @@ export class ViewMaterializer {
 
   get joinState(): JoinViewState | null {
     return this.#joinState;
+  }
+
+  get aggregateState(): AggregateViewState | null {
+    return this.#aggregateState;
   }
 
   /**
@@ -113,6 +121,17 @@ export class ViewMaterializer {
   }
 
   /**
+   * Populate the AggregateViewState from source records.
+   * Called after initial execute() and after full recompute fallback.
+   */
+  populateAggregateIndex(
+    sourceRecords: readonly Record<string, unknown>[],
+    evaluator: ExpressionEvaluator,
+  ): void {
+    this.#aggregateState?.buildFrom(sourceRecords, evaluator);
+  }
+
+  /**
    * Apply a single delta incrementally. Returns true if handled,
    * false to signal the caller should fall back to full recompute.
    */
@@ -122,6 +141,9 @@ export class ViewMaterializer {
     }
     if (this.#joinState) {
       return this.#applyJoinDelta(delta, evaluator);
+    }
+    if (this.#aggregateState) {
+      return this.#applyAggregateDelta(delta, evaluator);
     }
     return false;
   }
@@ -142,6 +164,7 @@ export class ViewMaterializer {
     this.#results = [];
     this.#viewState?.clear();
     this.#joinState?.clear();
+    this.#aggregateState?.clear();
   }
 
   // ── Private: Simple delta ─────────────────────────────────────────────
@@ -201,6 +224,16 @@ export class ViewMaterializer {
     return true;
   }
 
+  // ── Private: Aggregate delta ────────────────────────────────────────
+
+  #applyAggregateDelta(delta: ViewDelta, evaluator: ExpressionEvaluator): boolean {
+    const as = this.#aggregateState!;
+    if (!as.applyDelta(delta, evaluator)) return false;
+
+    this.#rebuildFromAggregateIndex();
+    return true;
+  }
+
   // ── Private: Rebuild from indexes ─────────────────────────────────────
 
   #rebuildFromSimpleIndex(): void {
@@ -228,6 +261,26 @@ export class ViewMaterializer {
     if (!js) return;
 
     let results = js.allResults();
+
+    if (this.#definition.orderBy && this.#definition.orderBy.length > 0) {
+      results = applyOrderBy(results, this.#definition.orderBy);
+    }
+    if (this.#definition.limit !== undefined && this.#definition.limit >= 0) {
+      results = results.slice(0, this.#definition.limit);
+    }
+
+    this.#results = results;
+
+    for (const callback of this.#subscribers.values()) {
+      callback([...this.#results]);
+    }
+  }
+
+  #rebuildFromAggregateIndex(): void {
+    const as = this.#aggregateState;
+    if (!as) return;
+
+    let results = as.allResults();
 
     if (this.#definition.orderBy && this.#definition.orderBy.length > 0) {
       results = applyOrderBy(results, this.#definition.orderBy);

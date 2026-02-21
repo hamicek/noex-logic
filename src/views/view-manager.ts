@@ -8,6 +8,7 @@ import type {
 } from './types.js';
 import { selectStrategy } from './incremental-strategy.js';
 import { compileView } from './view-compiler.js';
+import { AggregateViewState } from './aggregate-state.js';
 import { JoinIndex } from './join-index.js';
 import { JoinViewState } from './join-view-state.js';
 import { ViewMaterializer } from './view-materializer.js';
@@ -72,6 +73,7 @@ export class ViewManager {
 
     let viewState: SimpleViewState | undefined;
     let joinState: JoinViewState | undefined;
+    let aggregateState: AggregateViewState | undefined;
 
     if (strategy === 'incremental-simple') {
       const alias = Object.keys(definition.from)[0]!;
@@ -80,9 +82,19 @@ export class ViewManager {
       viewState = new SimpleViewState(alias, keyField);
     } else if (strategy === 'incremental-join') {
       joinState = this.#createJoinState(definition);
+    } else if (strategy === 'incremental-aggregate') {
+      const alias = Object.keys(definition.from)[0]!;
+      const bucket = definition.from[alias]!;
+      const keyField = this.#store.getBucketSchema(bucket)?.key ?? 'id';
+      const groupByFields = definition.groupBy
+        ? typeof definition.groupBy === 'string'
+          ? [definition.groupBy]
+          : [...definition.groupBy]
+        : [];
+      aggregateState = new AggregateViewState(alias, keyField, groupByFields, definition);
     }
 
-    const materializer = new ViewMaterializer(definition, compiledFn, viewState, joinState);
+    const materializer = new ViewMaterializer(definition, compiledFn, viewState, joinState, aggregateState);
     this.#materializers.set(definition.name, materializer);
 
     try {
@@ -96,6 +108,11 @@ export class ViewManager {
         );
       } else if (joinState) {
         materializer.populateJoinIndex(sources, this.#evaluator);
+      } else if (aggregateState) {
+        materializer.populateAggregateIndex(
+          sources[aggregateState.alias] ?? [],
+          this.#evaluator,
+        );
       }
     } catch (err) {
       this.#materializers.delete(definition.name);
@@ -289,8 +306,8 @@ export class ViewManager {
       );
       if (allIrrelevant) return;
 
-      // Try incremental path for simple or join views
-      if (materializer.viewState || materializer.joinState) {
+      // Try incremental path for simple, join, or aggregate views
+      if (materializer.viewState || materializer.joinState || materializer.aggregateState) {
         const relevantDeltas = deltas.filter((d) =>
           this.#isDeltaRelevant(materializer.definition, d),
         );
@@ -399,6 +416,11 @@ export class ViewManager {
       );
     } else if (materializer.joinState) {
       materializer.populateJoinIndex(sources, this.#evaluator);
+    } else if (materializer.aggregateState) {
+      materializer.populateAggregateIndex(
+        sources[materializer.aggregateState.alias] ?? [],
+        this.#evaluator,
+      );
     }
 
     // Cascade to views that reference this one
