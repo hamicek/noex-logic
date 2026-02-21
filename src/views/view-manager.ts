@@ -1,12 +1,34 @@
-import type { Store } from '@hamicek/noex-store';
+import type { BucketEvent, Store } from '@hamicek/noex-store';
 import type { ExpressionEvaluator } from '../expr/index.js';
 import type {
   DerivedViewDefinition,
   DerivedViewExplanation,
   DerivedViewInfo,
+  ViewDelta,
 } from './types.js';
 import { compileView } from './view-compiler.js';
 import { ViewMaterializer } from './view-materializer.js';
+
+/** Sentinel value indicating a condition is not a simple equality check. */
+const NOT_SIMPLE: unique symbol = Symbol('NOT_SIMPLE');
+
+/**
+ * Extracts the expected value from a simple equality condition.
+ * Returns NOT_SIMPLE for complex conditions ($gt, $or, object operators, etc.).
+ */
+function extractSimpleEquality(condition: unknown): unknown {
+  // null or primitive → direct equality
+  if (condition === null || typeof condition !== 'object') return condition;
+
+  const ops = condition as Record<string, unknown>;
+  const keys = Object.keys(ops);
+
+  // { $eq: value } → simple equality
+  if (keys.length === 1 && keys[0] === '$eq') return ops['$eq'];
+
+  // Any other object condition → not simple
+  return NOT_SIMPLE;
+}
 
 /**
  * Manages derived views — cross-bucket queries with joins, filters, and aggregations.
@@ -201,9 +223,12 @@ export class ViewManager {
     }
 
     for (const bucket of buckets) {
-      const unsub = await this.#store.on(`bucket.${bucket}.*`, () => {
-        this.#enqueueRefresh(viewName);
-      });
+      const unsub = await this.#store.on<BucketEvent>(
+        `bucket.${bucket}.*`,
+        (event) => {
+          this.#enqueueRefresh(viewName, event, bucket);
+        },
+      );
       unsubs.push(unsub);
     }
 
@@ -220,13 +245,98 @@ export class ViewManager {
     this.#eventUnsubs.delete(name);
   }
 
-  #enqueueRefresh(viewName: string): void {
+  #enqueueRefresh(
+    viewName: string,
+    event?: BucketEvent,
+    bucket?: string,
+  ): void {
+    if (event && bucket) {
+      const materializer = this.#materializers.get(viewName);
+      if (!materializer) return;
+
+      const deltas = this.#buildDeltas(materializer.definition, event, bucket);
+      if (deltas.length === 0) return;
+
+      const allIrrelevant = deltas.every(
+        (d) => !this.#isDeltaRelevant(materializer.definition, d),
+      );
+      if (allIrrelevant) return;
+    }
+
     const p = this.#refreshView(viewName).catch(() => {});
     this.#inflight.push(p);
     void p.finally(() => {
       const idx = this.#inflight.indexOf(p);
       if (idx >= 0) this.#inflight.splice(idx, 1);
     });
+  }
+
+  #buildDeltas(
+    definition: DerivedViewDefinition,
+    event: BucketEvent,
+    bucket: string,
+  ): ViewDelta[] {
+    const deltas: ViewDelta[] = [];
+
+    for (const [alias, source] of Object.entries(definition.from)) {
+      if (source !== bucket) continue;
+
+      const base = {
+        type: event.type,
+        bucket: event.bucket,
+        alias,
+        key: event.key,
+      } as const;
+
+      if (event.type === 'updated') {
+        deltas.push({
+          ...base,
+          record: event.newRecord as Record<string, unknown>,
+          oldRecord: event.oldRecord as Record<string, unknown>,
+        });
+      } else {
+        deltas.push({
+          ...base,
+          record: event.record as Record<string, unknown>,
+        });
+      }
+    }
+
+    return deltas;
+  }
+
+  #isDeltaRelevant(
+    definition: DerivedViewDefinition,
+    delta: ViewDelta,
+  ): boolean {
+    const where = definition.where;
+    if (!where) return true;
+
+    for (const [key, condition] of Object.entries(where)) {
+      // $or / $and at top level → can't reason statically, always relevant
+      if (key.startsWith('$')) return true;
+
+      const dotIdx = key.indexOf('.');
+      if (dotIdx <= 0) continue;
+      const alias = key.slice(0, dotIdx);
+      const field = key.slice(dotIdx + 1);
+
+      // Only check conditions targeting the delta's alias
+      if (alias !== delta.alias) continue;
+
+      const expected = extractSimpleEquality(condition);
+      if (expected === NOT_SIMPLE) return true;
+
+      if (delta.type === 'updated') {
+        const oldMatches = delta.oldRecord?.[field] === expected;
+        const newMatches = delta.record[field] === expected;
+        if (!oldMatches && !newMatches) return false;
+      } else {
+        if (delta.record[field] !== expected) return false;
+      }
+    }
+
+    return true;
   }
 
   async #refreshView(viewName: string): Promise<void> {

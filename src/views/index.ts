@@ -3,6 +3,7 @@ export type {
   DerivedViewExplanation,
   DerivedViewInfo,
   OrderBySpec,
+  ViewDelta,
 } from './types.js';
 export { compileView, ViewCompilationError } from './view-compiler.js';
 export type { CompiledViewFn } from './view-compiler.js';

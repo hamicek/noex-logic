@@ -34,6 +34,19 @@ export interface DerivedViewInfo {
   readonly resultCount: number;
 }
 
+/**
+ * Represents a single change event mapped to a specific view alias.
+ * Built from a BucketEvent by resolving which alias the bucket corresponds to.
+ */
+export interface ViewDelta {
+  readonly type: 'inserted' | 'updated' | 'deleted';
+  readonly bucket: string;
+  readonly alias: string;
+  readonly key: unknown;
+  readonly record: Record<string, unknown>;
+  readonly oldRecord?: Record<string, unknown>;
+}
+
 export interface DerivedViewExplanation {
   readonly name: string;
   readonly sources: Record<string, string>;
