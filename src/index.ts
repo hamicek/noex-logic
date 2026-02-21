@@ -10,6 +10,23 @@ export type { ComputedFieldDefinition, ComputedFieldsConfig } from './computed/i
 export { ComputedManager } from './computed/index.js';
 export { topologicalSort, CyclicDependencyError } from './computed/index.js';
 
+// Derived views
+export type {
+  DerivedViewDefinition,
+  DerivedViewExplanation,
+  DerivedViewInfo,
+  OrderBySpec,
+  CompiledViewFn,
+} from './views/index.js';
+export {
+  ViewManager,
+  ViewError,
+  CyclicViewDependencyError,
+  ViewMaterializer,
+  ViewCompilationError,
+  compileView,
+} from './views/index.js';
+
 import { ExpressionEvaluator } from './expr/evaluator.js';
 import { registerBuiltinOperators } from './expr/operators/index.js';
 

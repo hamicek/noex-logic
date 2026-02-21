@@ -9,12 +9,15 @@ import type { OperatorFn } from '../types.js';
 function getGroupValues(field: string, ctx: { record: Record<string, unknown>; vars?: Record<string, unknown> }): unknown[] {
   const group = ctx.vars?.['$group'];
   if (Array.isArray(group)) {
-    // Field can be prefixed with alias: "alias.field" → extract "field" from each record
+    // Field can be prefixed with alias: "alias.field"
     const dotIdx = field.indexOf('.');
     const fieldName = dotIdx >= 0 ? field.slice(dotIdx + 1) : field;
     return group.map((rec) => {
       if (rec !== null && typeof rec === 'object') {
-        return (rec as Record<string, unknown>)[fieldName];
+        const obj = rec as Record<string, unknown>;
+        // Try full aliased key first (for derived views), then stripped key (backward compat)
+        if (dotIdx >= 0 && field in obj) return obj[field];
+        return obj[fieldName];
       }
       return undefined;
     });
