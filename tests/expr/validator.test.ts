@@ -191,6 +191,45 @@ describe('validateExpression', () => {
     });
   });
 
+  describe('width limit', () => {
+    it('rejects $concat with more arguments than max width', () => {
+      const args = Array.from({ length: 1001 }, (_, i) => `item${i}`);
+      const result = validateExpression({ $concat: args } as Expression);
+      expect(result.valid).toBe(false);
+      expect(result.errors[0]).toContain('too many arguments');
+      expect(result.errors[0]).toContain('1001');
+    });
+
+    it('rejects $or with more arguments than max width', () => {
+      const args = Array.from({ length: 1001 }, () => true);
+      const result = validateExpression({ $or: args } as Expression);
+      expect(result.valid).toBe(false);
+      expect(result.errors[0]).toContain('too many arguments');
+    });
+
+    it('accepts expression at exactly the max width', () => {
+      const args = Array.from({ length: 1000 }, (_, i) => `item${i}`);
+      const result = validateExpression({ $concat: args } as Expression);
+      expect(result.valid).toBe(true);
+    });
+
+    it('respects custom max width', () => {
+      const args = Array.from({ length: 5 }, (_, i) => `item${i}`);
+      const result = validateExpression({ $concat: args } as Expression, 50, 3);
+      expect(result.valid).toBe(false);
+      expect(result.errors[0]).toContain('too many arguments');
+      expect(result.errors[0]).toContain('5');
+      expect(result.errors[0]).toContain('max 3');
+    });
+
+    it('rejects $in with too many values in the list', () => {
+      const values = Array.from({ length: 1001 }, (_, i) => i);
+      const result = validateExpression({ $in: ['$status', values] } as Expression);
+      expect(result.valid).toBe(false);
+      expect(result.errors[0]).toContain('too many arguments');
+    });
+  });
+
   describe('referenced fields', () => {
     it('collects all field references', () => {
       const result = validateExpression({

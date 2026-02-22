@@ -1,6 +1,7 @@
 import type { Expression } from './types.js';
 
 const MAX_DEPTH = 50;
+const MAX_WIDTH = 1000;
 
 export interface ValidationResult {
   valid: boolean;
@@ -67,7 +68,11 @@ const KNOWN_OPERATORS: Record<string, OperatorSpec> = {
 };
 
 /** Validate an expression tree before evaluation. */
-export function validateExpression(expr: Expression, maxDepth: number = MAX_DEPTH): ValidationResult {
+export function validateExpression(
+  expr: Expression,
+  maxDepth: number = MAX_DEPTH,
+  maxWidth: number = MAX_WIDTH,
+): ValidationResult {
   const errors: string[] = [];
   const referencedFields = new Set<string>();
 
@@ -175,6 +180,10 @@ export function validateExpression(expr: Expression, maxDepth: number = MAX_DEPT
           errors.push(`${opName}: expected an array`);
           return;
         }
+        if (args.length > maxWidth) {
+          errors.push(`${opName}: too many arguments (${args.length}, max ${maxWidth})`);
+          return;
+        }
         for (const item of args) {
           walk(item as Expression, depth + 1);
         }
@@ -192,6 +201,10 @@ export function validateExpression(expr: Expression, maxDepth: number = MAX_DEPT
           errors.push(`${opName}: second argument must be an array`);
           return;
         }
+        if (list.length > maxWidth) {
+          errors.push(`${opName}: too many arguments (${list.length}, max ${maxWidth})`);
+          return;
+        }
         for (const item of list) {
           walk(item as Expression, depth + 1);
         }
@@ -199,6 +212,10 @@ export function validateExpression(expr: Expression, maxDepth: number = MAX_DEPT
       }
       case 'any': {
         if (Array.isArray(args)) {
+          if (args.length > maxWidth) {
+            errors.push(`${opName}: too many arguments (${args.length}, max ${maxWidth})`);
+            return;
+          }
           for (const item of args) {
             walk(item as Expression, depth + 1);
           }
