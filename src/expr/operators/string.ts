@@ -1,4 +1,5 @@
 import type { OperatorFn, Expression } from '../types.js';
+import { ExpressionError } from '../evaluator.js';
 
 function toString(val: unknown): string {
   if (val === null || val === undefined) return '';
@@ -8,7 +9,7 @@ function toString(val: unknown): string {
 /** $concat: [...parts] → concatenation of all parts as strings */
 export const $concat: OperatorFn = (args, ctx, evaluate) => {
   if (!Array.isArray(args)) {
-    throw new Error('$concat expects an array of parts');
+    throw new ExpressionError('$concat expects an array of parts');
   }
   return args.map((part) => toString(evaluate(part as Expression, ctx))).join('');
 };
@@ -36,7 +37,7 @@ export const $trim: OperatorFn = (args, ctx, evaluate) => {
 /** $substring: [value, start, length?] → substring */
 export const $substring: OperatorFn = (args, ctx, evaluate) => {
   if (!Array.isArray(args) || args.length < 2) {
-    throw new Error('$substring expects [string, start, length?]');
+    throw new ExpressionError('$substring expects [string, start, length?]');
   }
   const str = toString(evaluate(args[0] as Expression, ctx));
   const start = Number(evaluate(args[1] as Expression, ctx));

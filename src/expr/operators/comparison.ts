@@ -1,10 +1,11 @@
 import type { OperatorFn, Expression, EvalContext } from '../types.js';
+import { ExpressionError } from '../evaluator.js';
 
 type EvalFn = (expr: Expression, ctx: EvalContext) => unknown;
 
 function evalPair(args: unknown, ctx: EvalContext, evaluate: EvalFn): [unknown, unknown] {
   if (!Array.isArray(args) || args.length < 2) {
-    throw new Error('Expected an array of [a, b]');
+    throw new ExpressionError('Expected an array of [a, b]');
   }
   return [
     evaluate(args[0] as Expression, ctx),
@@ -51,7 +52,7 @@ export const $lte: OperatorFn = (args, ctx, evaluate) => {
 /** $between: [value, min, max] → min <= value <= max */
 export const $between: OperatorFn = (args, ctx, evaluate) => {
   if (!Array.isArray(args) || args.length < 3) {
-    throw new Error('Expected an array of [value, min, max]');
+    throw new ExpressionError('Expected an array of [value, min, max]');
   }
   const val = Number(evaluate(args[0] as Expression, ctx));
   const min = Number(evaluate(args[1] as Expression, ctx));
@@ -62,12 +63,12 @@ export const $between: OperatorFn = (args, ctx, evaluate) => {
 /** $in: [value, [...options]] → options.includes(value) */
 export const $in: OperatorFn = (args, ctx, evaluate) => {
   if (!Array.isArray(args) || args.length < 2) {
-    throw new Error('Expected an array of [value, [...options]]');
+    throw new ExpressionError('Expected an array of [value, [...options]]');
   }
   const val = evaluate(args[0] as Expression, ctx);
   const rawList = args[1];
   if (!Array.isArray(rawList)) {
-    throw new Error('$in second argument must be an array');
+    throw new ExpressionError('$in second argument must be an array');
   }
   const list = rawList.map((item) => evaluate(item as Expression, ctx));
   return list.includes(val);

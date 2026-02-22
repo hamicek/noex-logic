@@ -1,4 +1,5 @@
 import type { OperatorFn, Expression, EvalContext } from '../types.js';
+import { ExpressionError } from '../evaluator.js';
 
 function toNumber(val: unknown): number {
   if (val === null || val === undefined) return 0;
@@ -10,7 +11,7 @@ type EvalFn = (expr: Expression, ctx: EvalContext) => unknown;
 
 function evalPair(args: unknown, ctx: EvalContext, evaluate: EvalFn): [number, number] {
   if (!Array.isArray(args) || args.length < 2) {
-    throw new Error('Expected an array of [a, b]');
+    throw new ExpressionError('Expected an array of [a, b]');
   }
   return [
     toNumber(evaluate(args[0] as Expression, ctx)),

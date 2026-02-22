@@ -1,4 +1,5 @@
 import type { OperatorFn, Expression } from '../types.js';
+import { ExpressionError } from '../evaluator.js';
 
 function toBool(val: unknown): boolean {
   return Boolean(val);
@@ -7,7 +8,7 @@ function toBool(val: unknown): boolean {
 /** $and: [...conditions] → all truthy (short-circuit) */
 export const $and: OperatorFn = (args, ctx, evaluate) => {
   if (!Array.isArray(args)) {
-    throw new Error('$and expects an array of conditions');
+    throw new ExpressionError('$and expects an array of conditions');
   }
   for (const cond of args) {
     if (!toBool(evaluate(cond as Expression, ctx))) {
@@ -20,7 +21,7 @@ export const $and: OperatorFn = (args, ctx, evaluate) => {
 /** $or: [...conditions] → any truthy (short-circuit) */
 export const $or: OperatorFn = (args, ctx, evaluate) => {
   if (!Array.isArray(args)) {
-    throw new Error('$or expects an array of conditions');
+    throw new ExpressionError('$or expects an array of conditions');
   }
   for (const cond of args) {
     if (toBool(evaluate(cond as Expression, ctx))) {
@@ -38,7 +39,7 @@ export const $not: OperatorFn = (args, ctx, evaluate) => {
 /** $cond: [condition, thenExpr, elseExpr] → if/then/else */
 export const $cond: OperatorFn = (args, ctx, evaluate) => {
   if (!Array.isArray(args) || args.length < 3) {
-    throw new Error('$cond expects [condition, then, else]');
+    throw new ExpressionError('$cond expects [condition, then, else]');
   }
   const condition = toBool(evaluate(args[0] as Expression, ctx));
   return condition

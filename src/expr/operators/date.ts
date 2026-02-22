@@ -1,4 +1,5 @@
 import type { OperatorFn, Expression } from '../types.js';
+import { ExpressionError } from '../evaluator.js';
 
 const MS_PER_DAY = 86_400_000;
 
@@ -34,7 +35,7 @@ export const $day: OperatorFn = (args, ctx, evaluate) => {
 /** $daysBetween: [dateA, dateB] → number of days between A and B (B - A) */
 export const $daysBetween: OperatorFn = (args, ctx, evaluate) => {
   if (!Array.isArray(args) || args.length < 2) {
-    throw new Error('$daysBetween expects [dateA, dateB]');
+    throw new ExpressionError('$daysBetween expects [dateA, dateB]');
   }
   const a = toDate(evaluate(args[0] as Expression, ctx));
   const b = toDate(evaluate(args[1] as Expression, ctx));
@@ -45,7 +46,7 @@ export const $daysBetween: OperatorFn = (args, ctx, evaluate) => {
 /** $dateAdd: [date, amount, unit] → ISO string of date + amount*unit */
 export const $dateAdd: OperatorFn = (args, ctx, evaluate) => {
   if (!Array.isArray(args) || args.length < 3) {
-    throw new Error('$dateAdd expects [date, amount, unit]');
+    throw new ExpressionError('$dateAdd expects [date, amount, unit]');
   }
   const d = toDate(evaluate(args[0] as Expression, ctx));
   const amount = Number(evaluate(args[1] as Expression, ctx));
@@ -72,7 +73,7 @@ export const $dateAdd: OperatorFn = (args, ctx, evaluate) => {
       result.setMinutes(result.getMinutes() + amount);
       break;
     default:
-      throw new Error(`$dateAdd: unknown unit "${unit}" (supported: day, month, year, hour, minute)`);
+      throw new ExpressionError(`$dateAdd: unknown unit "${unit}" (supported: day, month, year, hour, minute)`);
   }
 
   return result.toISOString();
