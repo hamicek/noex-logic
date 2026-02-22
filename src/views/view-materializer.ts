@@ -236,63 +236,35 @@ export class ViewMaterializer {
 
   // ── Private: Rebuild from indexes ─────────────────────────────────────
 
-  #rebuildFromSimpleIndex(): void {
-    const vs = this.#viewState;
-    if (!vs) return;
-
-    let results = vs.allResults();
-
+  #rebuildFromResults(results: Record<string, unknown>[]): void {
+    let processed = results;
     if (this.#definition.orderBy && this.#definition.orderBy.length > 0) {
-      results = applyOrderBy(results, this.#definition.orderBy);
+      processed = applyOrderBy(processed, this.#definition.orderBy);
     }
     if (this.#definition.limit !== undefined && this.#definition.limit >= 0) {
-      results = results.slice(0, this.#definition.limit);
+      processed = processed.slice(0, this.#definition.limit);
     }
-
-    this.#results = results;
-
+    this.#results = processed;
     for (const callback of this.#subscribers.values()) {
       callback([...this.#results]);
     }
+  }
+
+  #rebuildFromSimpleIndex(): void {
+    const vs = this.#viewState;
+    if (!vs) return;
+    this.#rebuildFromResults(vs.allResults());
   }
 
   #rebuildFromJoinIndex(): void {
     const js = this.#joinState;
     if (!js) return;
-
-    let results = js.allResults();
-
-    if (this.#definition.orderBy && this.#definition.orderBy.length > 0) {
-      results = applyOrderBy(results, this.#definition.orderBy);
-    }
-    if (this.#definition.limit !== undefined && this.#definition.limit >= 0) {
-      results = results.slice(0, this.#definition.limit);
-    }
-
-    this.#results = results;
-
-    for (const callback of this.#subscribers.values()) {
-      callback([...this.#results]);
-    }
+    this.#rebuildFromResults(js.allResults());
   }
 
   #rebuildFromAggregateIndex(): void {
     const as = this.#aggregateState;
     if (!as) return;
-
-    let results = as.allResults();
-
-    if (this.#definition.orderBy && this.#definition.orderBy.length > 0) {
-      results = applyOrderBy(results, this.#definition.orderBy);
-    }
-    if (this.#definition.limit !== undefined && this.#definition.limit >= 0) {
-      results = results.slice(0, this.#definition.limit);
-    }
-
-    this.#results = results;
-
-    for (const callback of this.#subscribers.values()) {
-      callback([...this.#results]);
-    }
+    this.#rebuildFromResults(as.allResults());
   }
 }
