@@ -68,6 +68,15 @@ export class ComputedManager {
           `Invalid expression for computed field "${name}": ${result.errors.join('; ')}`,
         );
       }
+
+      // Every referenced field must be declared in depends
+      for (const field of result.referencedFields) {
+        if (!def.depends.includes(field)) {
+          throw new Error(
+            `Computed field "${name}" references "$${field}" but does not declare it in depends`,
+          );
+        }
+      }
     }
 
     // Topological sort — throws CyclicDependencyError on cycles

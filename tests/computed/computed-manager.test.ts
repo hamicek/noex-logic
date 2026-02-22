@@ -441,6 +441,53 @@ describe('ComputedManager', () => {
         }),
       ).rejects.toThrow('Invalid expression');
     });
+
+    it('throws when expression references a field not declared in depends', async () => {
+      await defineItemsBucket();
+      await expect(
+        manager.define({
+          bucket: 'items',
+          fields: {
+            total: {
+              depends: ['quantity'],
+              expr: { $multiply: ['$quantity', '$unitPrice'] },
+            },
+          },
+        }),
+      ).rejects.toThrow(
+        'Computed field "total" references "$unitPrice" but does not declare it in depends',
+      );
+    });
+
+    it('accepts when all referenced fields are declared in depends', async () => {
+      await defineItemsBucket();
+      await expect(
+        manager.define({
+          bucket: 'items',
+          fields: {
+            total: {
+              depends: ['quantity', 'unitPrice'],
+              expr: { $multiply: ['$quantity', '$unitPrice'] },
+            },
+          },
+        }),
+      ).resolves.toBeUndefined();
+    });
+
+    it('allows extra depends without reference (context fields)', async () => {
+      await defineItemsBucket();
+      await expect(
+        manager.define({
+          bucket: 'items',
+          fields: {
+            doubled: {
+              depends: ['quantity', 'unitPrice'],
+              expr: { $multiply: ['$quantity', 2] },
+            },
+          },
+        }),
+      ).resolves.toBeUndefined();
+    });
   });
 
   // ── Already defined ──────────────────────────────────────────────
