@@ -75,11 +75,11 @@ Defines computed fields for a bucket. Each field has an expression that is autom
 await logic.defineComputed('orders', {
   total: {
     depends: ['price', 'quantity'],
-    expr: { $multiply: [{ $field: 'price' }, { $field: 'quantity' }] },
+    expr: { $multiply: ['$price', '$quantity'] },
   },
   discountedTotal: {
     depends: ['total', 'discount'],
-    expr: { $subtract: [{ $field: 'total' }, { $field: 'discount' }] },
+    expr: { $subtract: ['$total', '$discount'] },
   },
 });
 ```
@@ -158,12 +158,12 @@ Defines a derived view. Views are virtual tables computed from one or more sourc
 await logic.defineView({
   name: 'orderSummary',
   from: { o: 'orders' },
-  where: { $gt: [{ $field: 'o.total' }, 0] },
+  where: { $gt: ['$o.total', 0] },
   groupBy: 'o.status',
   select: {
-    status: { $field: 'o.status' },
+    status: '$o.status',
     count: { $count: '*' },
-    totalRevenue: { $sum: { $field: 'o.total' } },
+    totalRevenue: { $sum: '$o.total' },
   },
   reactive: true,
   orderBy: [{ field: 'totalRevenue', direction: 'desc' }],
@@ -307,7 +307,7 @@ Defines an integrity constraint on a bucket. Constraints validate records using 
 await logic.defineConstraint({
   name: 'positive-price',
   on: 'products',
-  expr: { $gt: [{ $field: 'price' }, 0] },
+  expr: { $gt: ['$price', 0] },
   message: 'Price must be positive',
   operations: ['insert', 'update'],
 });
@@ -464,7 +464,7 @@ Evaluates an expression in the given context using the Logic instance's built-in
 
 ```typescript
 const result = logic.evaluateExpression(
-  { $add: [{ $field: 'price' }, { $field: 'tax' }] },
+  { $add: ['$price', '$tax'] },
   { record: { price: 100, tax: 21 } },
 );
 // result === 121
@@ -492,7 +492,7 @@ Validates an expression tree without evaluating it. Checks for unknown operators
 
 ```typescript
 const result = logic.validateExpression({
-  $add: [{ $field: 'price' }, { $field: 'tax' }],
+  $add: ['$price', '$tax'],
 });
 
 console.log(result.valid);            // true

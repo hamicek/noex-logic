@@ -679,7 +679,7 @@ await logic.defineView({
   from: { p: 'products' },
   groupBy: 'p.category',
   select: {
-    category: { $field: 'p.category' },
+    category: '$p.category',
     count: { $count: '*' },
     avgPrice: { $avg: 'p.price' },
     totalValue: { $sum: 'p.price' },
